@@ -2,32 +2,268 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EarnFast NG - Official Rewards Platform</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>EarnFast NG</title>
     
+    <!-- Verified Monetag Tag -->
+    <meta name="monetag" content="56865c801979b7d36ce8fc6799780c81">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
+    
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    
+    <!-- MONETAG SDK - Ensure zone 3245953 is yours! -->
+    <script src='https://alwingulla.com/88/p.js' data-zone='3245953' data-sdk='show_3245953' onerror="window.adBlocked=true"></script>
+
     <style>
-        body { 
-            background-color: #020617; 
-            color: white; 
-            font-family: sans-serif; 
-            display: flex; 
-            flex-direction: column; 
-            align-items: center; 
-            justify-content: center; 
-            height: 100vh; 
-            margin: 0; 
-            text-align: center;
+        :root { --bg: #020617; --accent: #10b981; }
+        body { font-family: 'Outfit', sans-serif; background-color: var(--bg); color: white; overflow: hidden; user-select: none; }
+        .glass { background: rgba(30, 41, 59, 0.4); border: 1px solid rgba(255, 255, 255, 0.05); backdrop-filter: blur(12px); }
+        .tab-content { display: none; height: 85vh; overflow-y: auto; padding-bottom: 140px; }
+        .tab-content.active { display: block; }
+        
+        #ad-gate { 
+            display: none; position: fixed; inset: 0; z-index: 9999; 
+            background: #020617; flex-direction: column; align-items: center; 
+            justify-content: center; text-align: center; 
         }
-        .container { border: 1px solid #10b981; padding: 40px; border-radius: 20px; }
-        h1 { color: #10b981; margin-bottom: 10px; }
-        p { color: #94a3b8; }
+        .spin-loader { width: 40px; height: 40px; border: 3px solid rgba(16, 185, 129, 0.1); border-top-color: #10b981; border-radius: 50%; animation: spin 0.8s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        #task-overlay {
+            display: none; position: fixed; inset: 0; z-index: 9000;
+            background: #020617; flex-direction: column;
+        }
+        
+        .opt-btn {
+            width: 100%; padding: 18px; background: #1e293b; border-radius: 16px;
+            margin-bottom: 12px; border: 2px solid transparent; text-align: left;
+            font-weight: 700; transition: 0.2s;
+        }
+        .opt-btn.active { border-color: #10b981; background: rgba(16, 185, 129, 0.1); color: #10b981; }
+
+        #custom-toast {
+            position: fixed; top: -100px; left: 50%; transform: translateX(-50%);
+            z-index: 10001; background: #10b981; color: #020617;
+            padding: 12px 24px; border-radius: 50px; font-weight: 900; font-size: 13px;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            white-space: nowrap;
+        }
+        #custom-toast.show { top: 30px; }
     </style>
 </head>
-<body>
-    <div class="container">
-        <h1>EarnFast NG</h1>
-        <p>This site is the official backend for the EarnFast Telegram Mini App.</p>
-        <p>Verification in progress...</p>
+<body class="max-w-md mx-auto h-screen relative">
+
+    <div id="custom-toast">Notification Message</div>
+
+    <div id="ad-gate">
+        <div class="spin-loader mb-4"></div>
+        <h2 id="gate-text" class="text-emerald-500 font-black text-xs uppercase tracking-widest">Processing...</h2>
     </div>
+
+    <div id="task-overlay">
+        <div class="flex justify-between items-center p-6 border-b border-white/5 shrink-0 bg-[#020617]">
+            <h3 class="text-emerald-500 font-black text-xs uppercase tracking-widest">Active Task</h3>
+            <button onclick="closeTask()" class="text-slate-500 text-xl"><i class="fas fa-times"></i></button>
+        </div>
+        
+        <!-- FIX: This container is now perfectly scrollable for small screens -->
+        <div class="flex-1 overflow-y-auto p-6 pb-8">
+            <div class="bg-slate-900/50 p-6 rounded-3xl border border-white/5">
+                <div id="task-icon-box" class="w-16 h-16 bg-emerald-500/10 text-emerald-500 rounded-full flex items-center justify-center text-2xl mb-6 mx-auto">
+                    <i class="fas fa-tasks"></i>
+                </div>
+                <h4 id="task-q" class="text-lg font-bold text-center mb-8">...</h4>
+                <div id="options-container" class="space-y-2"></div>
+            </div>
+        </div>
+
+        <div class="p-6 pt-2 shrink-0 bg-[#020617] border-t border-white/5">
+            <button id="submit-btn" onclick="submitWork()" disabled class="w-full bg-emerald-500 text-slate-950 py-4 rounded-2xl font-black uppercase text-xs">
+                Submit & Reward
+            </button>
+        </div>
+    </div>
+
+    <header class="p-5 flex justify-between items-center glass border-b border-white/5 sticky top-0 z-10">
+        <div>
+            <h1 class="text-lg font-black italic uppercase leading-none">EARNFAST<span class="text-emerald-500">NG</span></h1>
+        </div>
+        <div class="bg-slate-900 px-4 py-2 rounded-2xl border border-white/5 text-right">
+            <p id="ui-pts" class="text-emerald-500 font-black text-lg leading-none">0</p>
+            <p class="text-[7px] text-slate-400 font-bold uppercase mt-1">Pts</p>
+        </div>
+    </header>
+
+    <main class="px-5 py-4">
+        <div id="tab-home" class="tab-content active">
+            <div class="glass rounded-[2.5rem] p-8 mb-8 text-center border-b-4 border-emerald-500/20">
+                <p class="text-[9px] font-black text-slate-500 uppercase tracking-widest mb-2">Earnings Balance</p>
+                <h2 class="text-5xl font-black mb-6">₦<span id="ui-cash">0.00</span></h2>
+                <div class="flex gap-2">
+                    <button onclick="claimDaily()" class="flex-1 bg-white/5 border border-white/10 py-3 rounded-xl font-black text-[10px] uppercase">Daily +150</button>
+                    <button onclick="switchTab('wallet')" class="flex-1 bg-emerald-500 text-slate-950 py-3 rounded-xl font-black text-[10px] uppercase">Withdraw</button>
+                </div>
+            </div>
+            <div id="task-list" class="space-y-3"></div>
+        </div>
+
+        <div id="tab-wallet" class="tab-content">
+            <h2 class="text-xl font-black mb-6 text-emerald-500 uppercase">Withdraw</h2>
+            <div class="glass p-6 rounded-3xl space-y-4">
+                <input type="text" id="bank" placeholder="Bank Name" class="w-full bg-slate-950 p-4 rounded-xl text-sm border border-white/5 outline-none">
+                <input type="number" id="acc" placeholder="Account Number" class="w-full bg-slate-950 p-4 rounded-xl text-sm border border-white/5 outline-none">
+                <button onclick="withdraw()" class="w-full bg-emerald-500 text-slate-950 py-4 rounded-xl font-black uppercase text-xs">Request Payout</button>
+            </div>
+        </div>
+    </main>
+
+    <nav class="fixed bottom-0 left-0 right-0 glass border-t border-white/5 p-4 pb-10 flex justify-around max-w-md mx-auto rounded-t-[3rem] z-50">
+        <button onclick="switchTab('home')" class="nav-btn text-emerald-500 flex flex-col items-center gap-1"><i class="fas fa-tasks"></i><span class="text-[9px] font-black uppercase">EARN</span></button>
+        <button onclick="switchTab('wallet')" class="nav-btn text-slate-500 flex flex-col items-center gap-1"><i class="fas fa-wallet"></i><span class="text-[9px] font-black uppercase">WALLET</span></button>
+    </nav>
+
+    <script>
+        let userPts = 0;
+        let lastDaily = 0;
+        let activeTask = null;
+        const tg = window.Telegram?.WebApp;
+        const userId = tg?.initDataUnsafe?.user?.id?.toString() || "dev_user";
+
+        function showMsg(text) {
+            const toast = document.getElementById('custom-toast');
+            toast.innerText = text;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        const taskData = [
+            { id: 1, title: "Market Quiz", pts: 60, icon: "fa-poll", q: "Best shopping app?", opts: ["Jumia", "Konga", "AliExpress", "Jiji", "Opay Store"] },
+            { id: 2, title: "App Check", pts: 80, icon: "fa-star", q: "App Speed?", opts: ["Super Fast", "Fast", "Slow"] },
+            { id: 3, title: "Tech Survey", pts: 75, icon: "fa-bolt", q: "Network provider?", opts: ["MTN", "Airtel", "Glo", "9Mobile"] }
+        ];
+
+        function initTasks() {
+            document.getElementById('task-list').innerHTML = taskData.map(t => `
+                <div onclick="startTaskFlow(${t.id})" class="glass p-4 rounded-2xl flex items-center justify-between border-l-4 border-emerald-500 active:scale-95 transition-all">
+                    <div class="flex items-center gap-4">
+                        <div class="w-10 h-10 bg-emerald-500/10 text-emerald-500 rounded-xl flex items-center justify-center"><i class="fas ${t.icon}"></i></div>
+                        <div><p class="text-xs font-black uppercase">${t.title}</p><p class="text-[8px] text-slate-500 font-bold uppercase">Earn +${t.pts} Pts</p></div>
+                    </div>
+                    <i class="fas fa-chevron-right text-slate-700 text-xs"></i>
+                </div>`).join('');
+        }
+
+        async function playAd(statusText) {
+            const gate = document.getElementById('ad-gate');
+            document.getElementById('gate-text').innerText = statusText;
+            gate.style.display = 'flex';
+
+            return new Promise((resolve) => {
+                const zoneId = '3245953';
+                const show = window['show_' + zoneId];
+                if (typeof show === 'function' && !window.adBlocked) {
+                    show({ ymid: userId }).finally(() => { gate.style.display = 'none'; resolve(true); });
+                } else {
+                    setTimeout(() => { gate.style.display = 'none'; resolve(true); }, 2500);
+                }
+            });
+        }
+
+        async function startTaskFlow(id) {
+            if (await playAd("Validating...")) {
+                activeTask = taskData.find(t => t.id === id);
+                document.getElementById('task-q').innerText = activeTask.q;
+                document.getElementById('task-icon-box').innerHTML = `<i class="fas ${activeTask.icon}"></i>`;
+                document.getElementById('options-container').innerHTML = activeTask.opts.map(o => `<button onclick="selectOpt(this)" class="opt-btn">${o}</button>`).join('');
+                document.getElementById('submit-btn').disabled = true;
+                document.getElementById('task-overlay').style.display = 'flex';
+            }
+        }
+
+        function selectOpt(btn) {
+            document.querySelectorAll('.opt-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById('submit-btn').disabled = false;
+        }
+
+        async function submitWork() {
+            const reward = activeTask.pts;
+            if (await playAd("Securing Reward...")) {
+                userPts += reward;
+                updateUI();
+                if (window.saveToCloud) window.saveToCloud();
+                closeTask();
+                showMsg(`Success: +${reward} Pts`);
+            }
+        }
+
+        async function claimDaily() {
+            if (Date.now() - lastDaily < 86400000) return showMsg("Wait 24h!");
+            if (await playAd("Verifying Bonus...")) {
+                userPts += 150;
+                lastDaily = Date.now();
+                updateUI();
+                if (window.saveToCloud) window.saveToCloud();
+                showMsg("Daily Bonus Added!");
+            }
+        }
+
+        function closeTask() { document.getElementById('task-overlay').style.display = 'none'; }
+        function updateUI() {
+            document.getElementById('ui-pts').innerText = userPts.toLocaleString();
+            document.getElementById('ui-cash').innerText = (userPts / 10).toFixed(2);
+        }
+        function switchTab(t) {
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.replace('text-emerald-500', 'text-slate-500'));
+            document.getElementById('tab-' + t).classList.add('active');
+            event.currentTarget.classList.replace('text-slate-500', 'text-emerald-500');
+        }
+        function withdraw() {
+            if (userPts < 10000) return showMsg("Min: 10,000 Pts");
+            showMsg("Payout Request Sent!");
+        }
+
+        initTasks();
+    </script>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyDJo_FeIA7fnDtpnvQARJqOt1WeV22pYok",
+            authDomain: "ishakchat-57b71.firebaseapp.com",
+            projectId: "ishakchat-57b71",
+            storageBucket: "ishakchat-57b71.firebasestorage.app",
+            messagingSenderId: "975202058946",
+            appId: "1:975202058946:web:5385d68c93ab38e69bb15b"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+        const appId = 'earnfast-prod-v1';
+
+        async function start() {
+            const cred = await signInAnonymously(auth);
+            const user = cred.user;
+            const userDoc = doc(db, 'artifacts', appId, 'users', user.uid, 'profile', 'data');
+            window.saveToCloud = () => setDoc(userDoc, { pts: userPts, daily: lastDaily, ts: Date.now() }, { merge: true });
+            onSnapshot(userDoc, (snap) => {
+                if (snap.exists()) {
+                    const d = snap.data();
+                    userPts = d.pts || 0;
+                    lastDaily = d.daily || 0;
+                    updateUI();
+                }
+            }, () => {});
+        }
+        start();
+    </script>
 </body>
-</html>
+                </html>
